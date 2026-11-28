@@ -116,17 +116,23 @@ namespace Arsenal
 
             var TrailRenderer = SystemAPI.GetComponentTypeHandle<TrailRenderer>(true);
             var TrailData = SystemAPI.GetComponentTypeHandle<TrailData>(true);
+            var LocalToWorld = SystemAPI.GetComponentTypeHandle<LocalToWorld>(true);
             foreach (var chunk in chunks)
             {
                 using var batcher = m_Queue.Auto(chunk);
 
                 var renderer = chunk.GetNativeArray(ref TrailRenderer);
                 var data = chunk.GetNativeArray(ref TrailData);
+                var localToWorlds = chunk.GetNativeArray(ref LocalToWorld);
                 for (int i = 0; i < chunk.Count; i++)
                 {
                     if (data[i].Count < 2f)
                         continue; // fewer than 2 points: no polyline to unfold
-                    batcher.Add(renderer[i].Material, renderer[i].Mesh, i);
+                    batcher.Add(new Instance
+                    {
+                        objectToWorld = localToWorlds[i].Value,
+                        renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask
+                    }, renderer[i].Material, renderer[i].Mesh, i);
                 }
             }
             chunks.Dispose();
@@ -153,7 +159,7 @@ namespace Arsenal
                     receiveShadows = false
                 };
                 Graphics.RenderMeshInstanced(parameters, mesh, 0,
-                    batch.LocalToWorlds.AsArray().Reinterpret<Matrix4x4>(), batch.Count);
+                    batch.Instances.AsArray(), batch.Count);
             }
             batches.Dispose();
         }

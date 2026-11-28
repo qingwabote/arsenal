@@ -30,6 +30,9 @@ Shader "Graphix/Toon"
             #pragma instancing_options assumeuniformscaling
             #pragma instancing_options nolightprobe
 
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _LIGHT_LAYERS
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
 

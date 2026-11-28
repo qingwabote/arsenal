@@ -33,13 +33,45 @@ float4 frag (Varyings input) : SV_Target
 
     half4 albedo = CalculateSurface(color, input.uv);
 
-    Lighting lighting;
-    Light light = GetMainLight();
-    lighting.NdotL = saturate(dot(normalWS, light.direction));
+    Lighting lighting = (Lighting)0;
     half3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
-    float3 H = SafeNormalize(float3(light.direction) + float3(V));
-    half NdotH = saturate(dot(normalWS, H));
-    lighting.specular = pow(float(NdotH), float(exp2(10 * _Smoothness + 1))); // Half produces banding, need full precision
 
-    return albedo * half4(CalculateLighting(lighting, light.color, V, normalWS), 1.0);
+    Light light = GetMainLight();
+#ifdef _LIGHT_LAYERS
+    uint meshRenderingLayers = asuint(unity_RenderingLayer.x);
+    if (meshRenderingLayers == 0)
+    {
+        meshRenderingLayers = 0xFFFFFFFFu;
+    }
+    if ((light.layerMask & meshRenderingLayers) != 0)
+#endif
+    {
+        lighting.color = light.color;
+        lighting.diffuse += saturate(dot(normalWS, light.direction));
+        float3 H = SafeNormalize(float3(light.direction) + float3(V));
+        half NdotH = saturate(dot(normalWS, H));
+        lighting.specular += pow(float(NdotH), float(exp2(10 * _Smoothness + 1))); // Half produces banding, need full precision
+    }
+
+    // the LIGHT_LOOP_BEGIN macro requires the InputData struct
+    InputData inputData = (InputData)0;
+    inputData.positionWS = input.positionWS;
+    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionHCS);
+
+    uint lightCount = GetAdditionalLightsCount();
+    LIGHT_LOOP_BEGIN(lightCount)
+    Light additionalLight = GetAdditionalLight(lightIndex, input.positionWS);
+#ifdef _LIGHT_LAYERS
+    if ((additionalLight.layerMask & meshRenderingLayers) != 0)
+#endif
+    {
+        lighting.color += additionalLight.color * additionalLight.distanceAttenuation;
+        lighting.diffuse += saturate(dot(normalWS, additionalLight.direction)) * additionalLight.distanceAttenuation;
+        float3 additionalH = SafeNormalize(float3(additionalLight.direction) + float3(V));
+        half additionalNdotH = saturate(dot(normalWS, additionalH));
+        lighting.specular += pow(float(additionalNdotH), float(exp2(10 * _Smoothness + 1))) * additionalLight.distanceAttenuation;
+    }
+    LIGHT_LOOP_END
+
+    return albedo * half4(CalculateLighting(lighting, V, normalWS), 1.0);
 }

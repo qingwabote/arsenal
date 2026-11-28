@@ -26,6 +26,9 @@ Shader "Graphix/Phong"
             #pragma instancing_options assumeuniformscaling
             #pragma instancing_options nolightprobe
 
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _LIGHT_LAYERS
+
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
 
@@ -79,13 +82,14 @@ Shader "Graphix/Phong"
 
             struct Lighting
             {
-                half NdotL;
+                half diffuse;
                 half specular;
+                half3 color;
             };
 
-            half3 CalculateLighting(Lighting lighting, half3 color, half3 V, half3 N)
+            half3 CalculateLighting(Lighting lighting, half3 V, half3 N)
             {
-                return (lighting.NdotL + lighting.specular * 0.5 /* specular color */) * color + half3(unity_SHAr.w, unity_SHAg.w, unity_SHAb.w);
+                return (lighting.diffuse + lighting.specular * 0.5 /* specular color */) * lighting.color + half3(unity_SHAr.w, unity_SHAg.w, unity_SHAb.w);
             }
 
             #include "Includes/Pass.hlsl"
