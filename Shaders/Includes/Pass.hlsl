@@ -2,6 +2,9 @@
 #include "Skinning.hlsl"
 #endif
 
+// Clip-space depth added past the far plane; larger leaves thinner slivers
+#define VERTEX_DISCARD_DEPTH 10000.0
+
 Varyings vert (Attributes input)
 {
     Varyings output = (Varyings)0;
@@ -19,6 +22,16 @@ Varyings vert (Attributes input)
     output.positionWS = positionWS;
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     output.positionHCS = TransformWorldToHClip(positionWS);
+    if (VertexTest(input.texcoord))
+    {
+        // A discarded vertex keeps x, y, w, so it stays where it was on screen and the far-plane clip removes its triangles instead of the screen edges
+        #if UNITY_REVERSED_Z
+        // Reversed-Z platforms have the far plane at z = 0, not z = w
+        output.positionHCS.z = -VERTEX_DISCARD_DEPTH;
+        #else
+        output.positionHCS.z = output.positionHCS.w + VERTEX_DISCARD_DEPTH;
+        #endif
+    }
     return output;
 }
 

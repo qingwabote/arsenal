@@ -88,9 +88,14 @@ Shader "Graphix/Toon"
 
             half4 CalculateSurface(half4 color, float2 uv)
             {
-                half4 noise = SAMPLE_TEXTURE2D(_DissolveMap, sampler_DissolveMap, uv * _DissolveScale);
-				clip(noise.r - UNITY_ACCESS_INSTANCED_PROP(PerInstance, _Dissolve));
                 return color;
+            }
+
+            bool VertexTest(float2 uv)
+            {
+                half dissolve = UNITY_ACCESS_INSTANCED_PROP(PerInstance, _Dissolve);
+                half noise = SAMPLE_TEXTURE2D_LOD(_DissolveMap, sampler_DissolveMap, uv * _DissolveScale, 0).r;
+                return noise < dissolve;
             }
 
             #include "Includes/Toon.hlsl"

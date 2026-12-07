@@ -82,6 +82,11 @@ Shader "Graphix/Phong"
                 return color;
             }
 
+            bool VertexTest(float2 uv)
+            {
+                return false;
+            }
+
             struct Lighting
             {
                 half diffuse;
