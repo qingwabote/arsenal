@@ -35,6 +35,30 @@ Varyings vert (Attributes input)
     return output;
 }
 
+// RealtimeLights.hlsl:GetAdditionalPerObjectLight
+Light GetAdditionalPerObjectLight2D(uint lightIndex, float3 positionWS)
+{
+    float4 lightPositionWS = _AdditionalLightsPosition[lightIndex];
+    half4 distanceAndSpotAttenuation = _AdditionalLightsAttenuation[lightIndex];
+    half4 spotDirection = _AdditionalLightsSpotDir[lightIndex];
+
+    float3 lightVector = lightPositionWS.xyz - positionWS * lightPositionWS.w;
+    float distanceSqr = max(dot(lightVector, lightVector), HALF_MIN);
+
+    float3 lightVector2D = lightPositionWS.xyz - float3(positionWS.x, 0.0, positionWS.z) * lightPositionWS.w;
+    float attenuationDistanceSqr = max(dot(lightVector2D, lightVector2D), HALF_MIN);
+
+    half3 lightDirection = half3(lightVector * rsqrt(distanceSqr));
+    float attenuation = DistanceAttenuation(attenuationDistanceSqr, distanceAndSpotAttenuation.xy) * AngleAttenuation(spotDirection.xyz, lightDirection, distanceAndSpotAttenuation.zw);
+
+    Light light;
+    light.direction = lightDirection;
+    light.distanceAttenuation = attenuation;
+    light.color = _AdditionalLightsColor[lightIndex].rgb;
+
+    return light;
+}
+
 float4 frag (Varyings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
@@ -50,14 +74,6 @@ float4 frag (Varyings input) : SV_Target
     half3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
     Light light = GetMainLight();
-#ifdef _LIGHT_LAYERS
-    uint meshRenderingLayers = asuint(unity_RenderingLayer.x);
-    if (meshRenderingLayers == 0)
-    {
-        meshRenderingLayers = 0xFFFFFFFFu;
-    }
-    if ((light.layerMask & meshRenderingLayers) != 0)
-#endif
     {
         lighting.color = light.color;
         lighting.diffuse += saturate(dot(normalWS, light.direction));
@@ -73,10 +89,7 @@ float4 frag (Varyings input) : SV_Target
 
     uint lightCount = GetAdditionalLightsCount();
     LIGHT_LOOP_BEGIN(lightCount)
-    Light additionalLight = GetAdditionalLight(lightIndex, input.positionWS);
-#ifdef _LIGHT_LAYERS
-    if ((additionalLight.layerMask & meshRenderingLayers) != 0)
-#endif
+    Light additionalLight = GetAdditionalPerObjectLight2D(lightIndex, input.positionWS);
     {
         lighting.color += additionalLight.color * additionalLight.distanceAttenuation;
         lighting.diffuse += saturate(dot(normalWS, additionalLight.direction)) * additionalLight.distanceAttenuation;

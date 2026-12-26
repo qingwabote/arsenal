@@ -131,7 +131,6 @@ namespace Arsenal
                     batcher.Add(new Instance
                     {
                         objectToWorld = localToWorlds[i].Value,
-                        renderingLayerMask = RenderingLayerMask.defaultRenderingLayerMask
                     }, renderer[i].Material, renderer[i].Mesh, i);
                 }
             }
